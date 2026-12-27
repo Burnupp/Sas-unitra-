@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1" />
+  <title>Unitra — Smart Fleet & Rental OS</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #eef4ff;
+      --bg-2: #f8faff;
+      --surface: #ffffff;
+      --surface-2: #f1f6ff;
+      --ink: #0b1736;
+      --muted: #556581;
+      --line: #dce6f7;
+      --brand: #1d4ed8;
+      --brand-2: #0f2f8a;
+      --brand-soft: #e0ecff;
+      --ok: #0d7a6c;
+      --ok-soft: #d9f7f2;
+      --warn: #b45309;
+      --warn-soft: #fef0c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 18px;
+      --shadow: 0 10px 30px -14px rgba(15, 47, 138, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    /* AUTH SCREEN */
+    .auth-screen {
+      min-height: 100vh; display: grid; place-items: center; padding: 18px;
+    }
+    .auth-card {
+      width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 22px; padding: 24px; box-shadow: 0 20px 50px -18px rgba(15,47,138,0.22);
+    }
+    .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 12px; margin: 16px 0; }
+    .auth-tabs button {
+      border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 700;
+      font-size: 13px; color: var(--muted); cursor: pointer;
+    }
+    .auth-tabs button.active { background: #fff; color: var(--brand-2); box-shadow: 0 2px 8px rgba(11,23,54,0.08); }
+
+    /* APP LAYOUT */
+    .app { display: grid; grid-template-columns: 245px 1fr; min-height: 100vh; }
+    .sidebar {
+      background: var(--surface); border-right: 1px solid var(--line); padding: 20px 14px;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 8px 10px 16px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-2));
+      color: #fff; font-weight: 800; display: grid; place-items: center; font-size: 18px; flex-shrink: 0;
+    }
+    .brand b { display: block; font-size: 16px; letter-spacing: -0.02em; }
+    .brand span { font-size: 11.5px; color: var(--muted); }
+    .nav-btn {
+      width: 100%; border: 0; background: transparent; color: var(--muted); padding: 10px 12px;
+      border-radius: 12px; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .nav-btn:hover { background: var(--surface-2); color: var(--ink); }
+    .nav-btn.active { background: var(--brand-soft); color: var(--brand-2); }
+    .side-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 7px; }
+
+    .main { padding: 18px 20px 96px; max-width: 1180px; width: 100%; margin: 0 auto; }
+    .sub-banner {
+      background: var(--brand-soft); border: 1px solid #c5dafc; color: var(--brand-2);
+      border-radius: 14px; padding: 10px 14px; margin-bottom: 12px;
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 12.5px;
+    }
+    .sub-banner.warn { background: var(--warn-soft); border-color: #f6d58e; color: #78350f; }
+    .sub-banner.ok { background: var(--ok-soft); border-color: #a9e9df; color: #065f46; }
+
+    .topbar {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .topbar h1 { margin: 0; font-size: 19px; letter-spacing: -0.02em; }
+    .topbar p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .btn {
+      border: 0; border-radius: 11px; padding: 9px 13px; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: .15s;
+    }
+    .btn-sm { padding: 7px 11px; font-size: 12px; }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-2); }
+    .btn-soft { background: var(--brand-soft); color: var(--brand-2); }
+    .btn-ok { background: var(--ok-soft); color: var(--ok); }
+    .btn-danger { background: var(--danger-soft); color: var(--danger); }
+    .btn-ghost { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+
+    .bento { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 16px; box-shadow: var(--shadow);
+    }
+    .card.hero {
+      background: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
+      color: #fff; border-color: transparent;
+    }
+    .card.hero .kpi-label, .card.hero .kpi-note { color: rgba(255,255,255,0.84); }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    .kpi-val { font-size: 23px; font-weight: 800; letter-spacing: -0.02em; }
+    .kpi-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+
+    .plan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .plan-card {
+      border: 1.5px solid var(--line); border-radius: 18px; padding: 18px; background: var(--surface);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .plan-card.popular { border-color: var(--brand); background: linear-gradient(180deg, #f4f8ff 0%, #fff 100%); }
+    .plan-price { font-size: 24px; font-weight: 800; color: var(--brand-2); }
+    .plan-list { margin: 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 5px; }
+
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .section-head h2 { margin: 0; font-size: 15.5px; }
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: var(--brand-soft); color: var(--brand-2); }
+    .pill { display: inline-flex; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .p-ok { background: var(--ok-soft); color: var(--ok); }
+    .p-warn { background: var(--warn-soft); color: var(--warn); }
+    .p-danger { background: var(--danger-soft); color: var(--danger); }
+
+    .alert-item { padding: 11px 13px; border-radius: 12px; margin-bottom: 8px; font-size: 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .alert-warn { background: var(--warn-soft); color: #78350f; }
+    .alert-danger { background: var(--danger-soft); color: #7f1d1d; }
+    .alert-info { background: var(--brand-soft); color: var(--brand-2); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .form-grid .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line);
+      background: #fff; color: var(--ink); font-size: 13px; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+    th { font-size: 11.5px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+    .muted { color: var(--muted); font-size: 11.5px; }
+
+    .mobile-cards { display: none; gap: 10px; }
+    .m-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: var(--surface-2); display: grid; gap: 7px; font-size: 12.5px; }
+    .m-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .prog-bg { height: 7px; background: var(--brand-soft); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .prog-fill { height: 100%; background: var(--brand); border-radius: 99px; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .hidden { display: none !important; }
+
+    .bottom-nav {
+      display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+      grid-template-columns: repeat(6, 1fr); gap: 2px;
+    }
+    .bottom-nav button {
+      border: 0; background: transparent; color: var(--muted); font-size: 10.5px; font-weight: 700;
+      padding: 6px 2px; border-radius: 10px; display: grid; place-items: center; gap: 2px; cursor: pointer;
+    }
+    .bottom-nav button.active { background: var(--brand-soft); color: var(--brand-2); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(11,23,54,0.48); display: none;
+      place-items: center; padding: 14px; z-index: 60;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: #fff; border-radius: 18px; width: 100%; max-width: 520px; max-height: 90vh;
+      overflow-y: auto; padding: 18px; box-shadow: 0 24px 60px -16px rgba(11,23,54,0.35);
+    }
+    .inv-box { border: 1px dashed var(--line); border-radius: 14px; padding: 14px; background: var(--bg-2); display: grid; gap: 8px; font-size: 13px; }
+    .inv-row { display: flex; justify-content: space-between; gap: 10px; }
+    .inv-total { border-top: 1px solid var(--line); padding-top: 8px; font-size: 15px; font-weight: 800; color: var(--brand-2); }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .bento, .plan-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2 { grid-template-columns: 1fr; }
+      .bottom-nav { display: grid; }
+      .main { padding: 12px 12px 92px; }
+    }
+    @media (max-width: 640px) {
+      .bento, .plan-grid, .form-grid { grid-template-columns: 1fr; }
+      .desktop-table { display: none; }
+      .mobile-cards { display: grid; }
+      .topbar { padding: 12px 14px; }
+      .topbar h1 { font-size: 17px; }
+    }
+    @media print {
+      .sidebar, .topbar, .bottom-nav, .no-print, .sub-banner { display: none !important; }
+      .modal-backdrop { position: static; background: none; display: block !important; }
+      .modal { box-shadow: none; max-width: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- GERBANG LOGIN & REGISTER B2B -->
+<div class="auth-screen" id="authScreen">
+  <div class="auth-card">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="logo">U</div>
+      <div>
+        <b style="font-size:19px;display:block;">Unitra</b>
+        <span class="muted">Smart Fleet & Rental OS (B2B SaaS)</span>
+      </div>
+    </div>
+
+    <div class="auth-tabs">
+      <button id="tabBtnLogin" class="active" onclick="setAuthMode('login')">Masuk</button>
+      <button id="tabBtnReg" onclick="setAuthMode('register')">Daftar Usaha</button>
+    </div>
+
+    <form id="loginForm" style="display:grid;gap:10px;">
+      <div><label>Email Owner / Admin</label><input id="loginEmail" type="email" placeholder="owner@rentalmu.com" required /></div>
+      <div><label>Password</label><input id="loginPass" type="password" placeholder="Minimal 6 karakter" required /></div>
+      <button class="btn btn-primary" type="submit" style="width:100%;">Masuk ke Dashboard</button>
+    </form>
+
+    <form id="registerForm" class="hidden" style="display:grid;gap:10px;">
+      <div><label>Nama Usaha Rental</label><input id="regCompany" placeholder="Contoh: KLAX Transport" required /></div>
+      <div><label>No. WhatsApp Owner</label><input id="regWA" placeholder="62812..." required /></div>
+      <div><label>Email</label><input id="regEmail" type="email" placeholder="owner@rentalmu.com" required /></div>
+      <div><label>Password</label><input id="regPass" type="password" minlength="6" placeholder="Minimal 6 karakter" required /></div>
+      <div style="font-size:12px;background:var(--surface-2);padding:9px 11px;border-radius:10px;color:var(--muted);">
+        Otomatis mendapat <b>Trial 14 Hari</b>. Setelah masa trial selesai, pilih paket bulanan untuk aktivasi penuh.
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%;">Daftar & Mulai Trial 14 Hari</button>
+    </form>
+
+    <div style="border-top:1px solid var(--line);margin-top:16px;padding-top:12px;display:grid;gap:8px;">
+      <button class="btn btn-soft" style="width:100%;" onclick="enterDemoMode()">👀 Masuk Mode Demo (Tanpa Daftar)</button>
+      <div class="muted" style="text-align:center;" id="authHint">Mode lokal aktif (hubungkan Supabase untuk sinkronisasi cloud multi-user).</div>
+    </div>
+  </div>
+</div>
+
+<!-- APLIKASI UTAMA -->
+<div class="app hidden" id="appRoot">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">U</div>
+      <div><b>Unitra</b><span id="sideCompany">Smart Fleet OS</span></div>
+    </div>
+    <button class="nav-btn active" data-tab="dashboard">📊 Dashboard</button>
+    <button class="nav-btn" data-tab="trips">🚘 Unit Jalan & Invoice</button>
+    <button class="nav-btn" data-tab="units">🛠️ Armada & Servis</button>
+    <button class="nav-btn" data-tab="loans">💳 Cicilan Leasing</button>
+    <button class="nav-btn" data-tab="drivers">🧑‍✈️ Data Driver</button>
+    <button class="nav-btn" data-tab="cashflow">💰 Buku Kas</button>
+    <button class="nav-btn" data-tab="tax">🧾 Pusat Pajak (ID)</button>
+    <button class="nav-btn" data-tab="billing">🔐 Paket & Aktivasi</button>
+    <div class="side-footer">
+      <button class="btn btn-soft btn-sm" onclick="exportXLSX()">📊 Ekspor Excel (.xlsx)</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇️ Ekspor Kas CSV</button>
+      <button class="btn btn-ghost btn-sm" onclick="backupJSON()">💾 Backup JSON</button>
+      <button class="btn btn-danger btn-sm" onclick="logout()">🚪 Keluar</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="sub-banner" id="subBanner"></div>
+
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">Dashboard Operasional</h1>
+        <p id="tenantSubtitle">Ringkasan armada aktif, kas bersih, cicilan leasing, servis, dan pajak.</p>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary btn-sm" onclick="switchTab('trips')">+ Unit Keluar</button>
+        <button class="btn btn-soft btn-sm" onclick="switchTab('loans')">Cicilan</button>
+        <button class="btn btn-soft btn-sm" onclick="switchTab('drivers')">Driver</button>
+        <button class="btn btn-ghost btn-sm" onclick="switchTab('billing')">Paket</button>
+      </div>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <div class="bento" id="kpis"></div>
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head">
+          <h2>Peringatan Servis, STNK, KIR & Cicilan</h2>
+          <span class="badge" id="alertBadge">0</span>
+        </div>
+        <div id="alertsBox"></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-head"><h2>Unit Sedang Jalan</h2><span class="badge" id="activeTripBadge">0</span></div>
+          <div id="dashActiveTrips"></div>
+        </div>
+        <div class="card">
+          <div class="section-head"><h2>Kas Terbaru</h2><button class="btn btn-soft btn-sm" onclick="switchTab('cashflow')">Buku Kas</button></div>
+          <div id="dashRecentCash"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- UNIT JALAN & INVOICE -->
+    <section id="tab-trips" class="tab-panel">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head"><h2>+ Check-out Unit Baru</h2></div>
+        <form id="tripForm" class="form-grid">
+          <div><label>Pilih Unit</label><select id="tripUnit" required></select></div>
+          <div><label>Driver</label><select id="tripDriver"></select></div>
+          <div><label>Nama Penyewa / PT</label><input id="tripCustomer" placeholder="PT Barelang Logistik" required /></div>
+          <div><label>No. WhatsApp Penyewa</label><input id="tripPhone" placeholder="62812..." /></div>
+          <div><label>Tarif Sewa Bruto (Rp)</label><input id="tripAmount" type="number" min="0" required placeholder="1200000" /></div>
+          <div><label>DP / Uang Muka (Rp)</label><input id="tripDP" type="number" min="0" value="0" /></div>
+          <div><label>Overtime / Biaya Tambahan (Rp)</label><input id="tripExtra" type="number" min="0" value="0" /></div>
+          <div>
+            <label>Potong PPh 23 (2%)?</label>
+            <select id="tripPPh23">
+              <option value="0">Tidak (Pribadi)</option>
+              <option value="1">Ya (Corporate / Badan - 2%)</option>
+            </select>
+          </div>
+          <div class="full"><button class="btn btn-primary" type="submit">Simpan & Berangkatkan Unit</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Daftar Perjalanan & Invoice</h2></div>
+        <div class="table-wrap desktop-table">
+          <table>
+            <thead><tr><th>Tanggal</th><th>Unit & Driver</th><th>Penyewa</th><th>Netto</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="tripRows"></tbody>
+          </table>
+        </div>
+        <div class="mobile-cards" id="tripCards"></div>
+      </div>
+    </section>
+
+    <!-- ARMADA & SERVIS -->
+    <section id="tab-units" class="tab-panel">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head"><h2>+ Tambah Armada</h2></div>
+        <form id="unitForm" class="form-grid">
+          <div><label>Kategori</label><select id="unitCat"><option>Mobil</option><option>Motor</option><option>Hiace / Bus</option></select></div>
+          <div><label>Nama Unit</label><input id="unitName" placeholder="Avanza G / PCX 160" required /></div>
+          <div><label>Nomor Plat / BL</label><input id="unitPlate" placeholder="BL 1234 AA" required /></div>
+          <div><label>KM Saat Ini</label><input id="unitKm" type="number" min="0" value="0" /></div>
+          <div><label>Target Servis Berikutnya (KM)</label><input id="unitNextSvc" type="number" min="0" value="5000" /></div>
+          <div><label>Jatuh Tempo STNK</label><input id="unitStnk" type="date" /></div>
+          <div><label>Jatuh Tempo KIR (Opsional)</label><input id="unitKir" type="date" /></div>
+          <div class="full"><button class="btn btn-primary" type="submit">Tambah Unit</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Daftar Armada</h2></div>
+        <div class="table-wrap desktop-table">
+          <table>
+            <thead><tr><th>Unit</th><th>Plat / BL</th><th>KM & Servis</th><th>STNK / KIR</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="unitRows"></tbody>
+          </table>
+        </div>
+        <div class="mobile-cards" id="unitCards"></div>
+      </div>
+    </section>
+
+    <!-- CICILAN LEASING -->
+    <section id="tab-loans" class="tab-panel">
+      <div class="bento" id="loanKpis" style="grid-template-columns: repeat(3, 1fr);"></div>
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head"><h2>+ Tambah Kontrak Cicilan (Otomatis Terhitung)</h2></div>
+        <form id="loanForm" class="form-grid">
+          <div><label>Nama Unit</label><input id="loanUnitName" placeholder="Toyota Hiace Premio" required /></div>
+          <div><label>Nomor Plat / BL (Berbeda)</label><input id="loanPlates" placeholder="BL 7001 AA, BL 7002 AA" required /></div>
+          <div><label>Jumlah Unit (Qty)</label><input id="loanQty" type="number" min="1" value="1" required /></div>
+          <div><label>Leasing / Bank</label><input id="loanLeasing" placeholder="BCA Finance / BSI Oto" required /></div>
+          <div><label>Cicilan per Unit / Bulan (Rp)</label><input id="loanPerUnit" type="number" min="0" placeholder="4500000" required /></div>
+          <div><label>Tenor (Bulan)</label><input id="loanTenor" type="number" min="1" value="36" required /></div>
+          <div><label>Sudah Dibayar (Bulan)</label><input id="loanPaid" type="number" min="0" value="0" required /></div>
+          <div><label>Mulai Kontrak</label><input id="loanStart" type="month" required /></div>
+          <div class="full" id="loanPreview" style="padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);font-size:12.5px;"></div>
+          <div class="full"><button class="btn btn-primary" type="submit">Simpan Kontrak Cicilan</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Daftar Cicilan Leasing Aktif</h2></div>
+        <div class="table-wrap desktop-table">
+          <table>
+            <thead><tr><th>Unit & Plat / BL</th><th>Qty</th><th>Cicilan/Bln</th><th>Progres Tenor</th><th>Sisa Hutang</th><th>Estimasi Lunas</th><th>Aksi</th></tr></thead>
+            <tbody id="loanRows"></tbody>
+          </table>
+        </div>
+        <div class="mobile-cards" id="loanCards"></div>
+      </div>
+    </section>
+
+    <!-- DRIVER -->
+    <section id="tab-drivers" class="tab-panel">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head"><h2>+ Tambah Driver</h2></div>
+        <form id="driverForm" class="form-grid">
+          <div><label>Nama Driver</label><input id="drvName" placeholder="Rian Pratama" required /></div>
+          <div><label>No. HP / WA</label><input id="drvPhone" placeholder="0812..." required /></div>
+          <div><label>SIM / Keterangan</label><input id="drvSim" placeholder="SIM A / B1 Umum" /></div>
+          <div class="full"><button class="btn btn-primary" type="submit">Simpan Driver</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Direktori Driver</h2></div>
+        <div id="driverList"></div>
+      </div>
+    </section>
+
+    <!-- BUKU KAS -->
+    <section id="tab-cashflow" class="tab-panel">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="section-head">
+          <h2>+ Catat Pemasukan / Pengeluaran</h2>
+          <div class="actions">
+            <button class="btn btn-soft btn-sm" onclick="exportXLSX()">📊 Excel (.xlsx)</button>
+            <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇️ CSV</button>
+          </div>
+        </div>
+        <form id="cashForm" class="form-grid">
+          <div><label>Tanggal</label><input id="cashDate" type="date" required /></div>
+          <div><label>Tipe</label><select id="cashType"><option value="in">Pemasukan</option><option value="out">Pengeluaran</option></select></div>
+          <div><label>Kategori</label><input id="cashCat" placeholder="Sewa Unit / BBM / Servis / Cicilan" required /></div>
+          <div><label>Nominal (Rp)</label><input id="cashAmount" type="number" min="0" required /></div>
+          <div class="full"><label>Keterangan</label><input id="cashDesc" placeholder="Detail transaksi" required /></div>
+          <div class="full"><button class="btn btn-primary" type="submit">Simpan Transaksi</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="section-head"><h2>Riwayat Buku Kas</h2></div>
+        <div class="table-wrap desktop-table">
+          <table>
+            <thead><tr><th>Tanggal</th><th>Tipe</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th></tr></thead>
+            <tbody id="cashRows"></tbody>
+          </table>
+        </div>
+        <div class="mobile-cards" id="cashCards"></div>
+      </div>
+    </section>
+
+    <!-- PAJAK -->
+    <section id="tab-tax" class="tab-panel">
+      <div class="bento" style="grid-template-columns: repeat(3, 1fr);" id="taxKpis"></div>
+      <div class="card">
+        <div class="section-head"><h2>Rekap Potongan PPh 23 (2%)</h2></div>
+        <div class="table-wrap desktop-table">
+          <table>
+            <thead><tr><th>Tanggal</th><th>Penyewa</th><th>Unit</th><th>Bruto</th><th>PPh 23 (2%)</th></tr></thead>
+            <tbody id="taxRows"></tbody>
+          </table>
+        </div>
+        <div class="mobile-cards" id="taxCards"></div>
+      </div>
+    </section>
+
+    <!-- PAKET & AKTIVASI LANGGANAN B2B -->
+    <section id="tab-billing" class="tab-panel">
+      <div class="card" style="margin-bottom:14px;" id="billingStatusCard"></div>
+      <div class="plan-grid">
+        <div class="plan-card">
+          <span class="badge" style="align-self:flex-start;">Starter</span>
+          <div class="plan-price">Rp 149.000<span class="muted">/bln</span></div>
+          <ul class="plan-list">
+            <li>Maksimal 10 unit armada</li>
+            <li>Unit Jalan, Armada & Servis</li>
+            <li>Buku Kas & Ekspor CSV/Excel</li>
+          </ul>
+          <button class="btn btn-soft" style="margin-top:auto;" onclick="openActivation('starter','Starter',149000)">Pilih & Aktivasi</button>
+        </div>
+        <div class="plan-card popular">
+          <span class="badge" style="align-self:flex-start;background:var(--brand);color:#fff;">Growth • Paling Laku</span>
+          <div class="plan-price">Rp 299.000<span class="muted">/bln</span></div>
+          <ul class="plan-list">
+            <li>Maksimal 35 unit armada</li>
+            <li>Invoice WA/PDF + PPh 23 (2%)</li>
+            <li>Cicilan Leasing Otomatis & Driver</li>
+          </ul>
+          <button class="btn btn-primary" style="margin-top:auto;" onclick="openActivation('growth','Growth',299000)">Pilih & Aktivasi</button>
+        </div>
+        <div class="plan-card">
+          <span class="badge" style="align-self:flex-start;">Fleet / B2B</span>
+          <div class="plan-price">Rp 599.000<span class="muted">/bln</span></div>
+          <ul class="plan-list">
+            <li>Unit tanpa batas (multi-cabang)</li>
+            <li>Multi-user (Owner, Admin, Driver)</li>
+            <li>Backup & prioritas support</li>
+          </ul>
+          <button class="btn btn-soft" style="margin-top:auto;" onclick="openActivation('fleet','Fleet / B2B',599000)">Pilih & Aktivasi</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- BOTTOM NAV MOBILE -->
+<nav class="bottom-nav" id="mobileNav">
+  <button class="active" data-tab="dashboard">📊<span>Home</span></button>
+  <button data-tab="trips">🚘<span>Jalan</span></button>
+  <button data-tab="units">🛠️<span>Armada</span></button>
+  <button data-tab="loans">💳<span>Cicilan</span></button>
+  <button data-tab="cashflow">💰<span>Kas</span></button>
+  <button data-tab="billing">🔐<span>Paket</span></button>
+</nav>
+
+<!-- MODAL INVOICE -->
+<div class="modal-backdrop" id="invModal">
+  <div class="modal">
+    <div class="section-head"><h2>Invoice Sewa Unit</h2><button class="btn btn-ghost btn-sm no-print" onclick="closeModal('invModal')">Tutup</button></div>
+    <div class="inv-box" id="invContent"></div>
+    <div class="actions no-print" style="margin-top:12px;">
+      <button class="btn btn-primary btn-sm" id="btnInvWA">📲 Kirim WA</button>
+      <button class="btn btn-soft btn-sm" onclick="window.print()">🖨️ Cetak / PDF</button>
+      <button class="btn btn-ok btn-sm" id="btnInvPaid">✅ Tandai Lunas</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AKTIVASI PAKET -->
+<div class="modal-backdrop" id="actModal">
+  <div class="modal">
+    <div class="section-head"><h2>Aktivasi Langganan Bulanan</h2><button class="btn btn-ghost btn-sm" onclick="closeModal('actModal')">Tutup</button></div>
+    <div class="inv-box" id="actDetails"></div>
+    <div style="margin-top:12px;display:grid;gap:8px;">
+      <button class="btn btn-primary" id="btnActWA">📲 Konfirmasi Pembayaran via WA</button>
+      <button class="btn btn-ok" id="btnActSimulate">✅ Aktifkan Paket 30 Hari (Simulasi)</button>
+      <div class="muted" style="text-align:center;">Saat produksi, aktivasi dilakukan otomatis via webhook payment gateway ke Supabase.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// === KONFIGURASI SUPABASE (isi saat siap ke cloud) ===
+const SUPABASE_URL = "";
+const SUPABASE_ANON_KEY = "";
+const ADMIN_WA = "6281270001122"; // ganti dengan nomor WA admin penjualan kamu
+const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+
+const DATA_KEY = "unitra_os_v3_data";
+const SESSION_KEY = "unitra_os_v3_session";
+const today = () => new Date().toISOString().slice(0, 10);
+const thisMonth = () => new Date().toISOString().slice(0, 7);
+const fmt = (n) => "Rp " + Number(n || 0).toLocaleString("id-ID");
+const addDays = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
+
+const defaultData = {
+  units: [
+    { id: "u1", category: "Mobil", name: "Avanza G", plate: "BL 1101 KL", km: 24200, nextServiceKm: 25000, stnkDue: "2027-01-20", kirDue: "", status: "Standby" },
+    { id: "u2", category: "Hiace / Bus", name: "Hiace Premio", plate: "BL 7022 KL", km: 18400, nextServiceKm: 25000, stnkDue: "2027-05-10", kirDue: "2027-02-15", status: "Standby" },
+    { id: "u3", category: "Motor", name: "PCX 160", plate: "BL 4410 KL", km: 9850, nextServiceKm: 10000, stnkDue: "2027-04-02", kirDue: "", status: "Standby" }
+  ],
+  drivers: [
+    { id: "d1", name: "Rian Pratama", phone: "081270001122", sim: "SIM A" },
+    { id: "d2", name: "Andi Saputra", phone: "081365554433", sim: "SIM B1 Umum" }
+  ],
+  trips: [],
+  loans: [
+    { id: "l1", unitName: "Avanza G", plates: "BL 1101 KL, BL 1102 KL", qty: 2, leasing: "BCA Finance", perUnitMonthly: 3500000, monthly: 7000000, tenor: 36, paid: 8, start: "2026-04" },
+    { id: "l2", unitName: "Hiace Premio", plates: "BL 7022 KL", qty: 1, leasing: "BSI Oto", perUnitMonthly: 9200000, monthly: 9200000, tenor: 48, paid: 5, start: "2026-07" }
+  ],
+  cashflow: [
+    { date: today(), type: "in", cat: "Sewa Unit", desc: "Sewa PT Barelang Logistik", amount: 1176000 },
+    { date: today(), type: "out", cat: "BBM / Uang Jalan", desc: "Uang jalan Rian Pratama", amount: 150000 }
+  ]
+};
+
+let state = JSON.parse(localStorage.getItem(DATA_KEY) || "null") || defaultData;
+let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+
+const saveData = () => { localStorage.setItem(DATA_KEY, JSON.stringify(state)); render(); };
+const saveSession = (s) => { session = s; localStorage.setItem(SESSION_KEY, JSON.stringify(s)); boot(); };
+
+// === AUTH LOGIC ===
+window.setAuthMode = (mode) => {
+  const isLogin = mode === "login";
+  document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+  document.getElementById("registerForm").classList.toggle("hidden", isLogin);
+  document.getElementById("tabBtnLogin").classList.toggle("active", isLogin);
+  document.getElementById("tabBtnReg").classList.toggle("active", !isLogin);
+};
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPass").value;
+  if (sb) {
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) return alert(error.message);
+    saveSession({ email: data.user.email, company: email.split("@")[0].toUpperCase(), plan: "trial", status: "trial", activeUntil: addDays(14) });
+  } else {
+    saveSession({ email, company: email.split("@")[0].toUpperCase(), plan: "trial", status: "trial", activeUntil: addDays(14) });
+  }
+});
+
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const company = document.getElementById("regCompany").value.trim();
+  const wa = document.getElementById("regWA").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const password = document.getElementById("regPass").value;
+  if (sb) {
+    const { error } = await sb.auth.signUp({ email, password, options: { data: { company, wa } } });
+    if (error) return alert(error.message);
+  }
+  saveSession({ email, company, wa, plan: "trial", status: "trial", activeUntil: addDays(14) });
+});
+
+window.enterDemoMode = () => {
+  saveSession({ email: "demo@unitra.id", company: "KLAX Transport (Demo)", plan: "growth", status: "active", activeUntil: addDays(30) });
+};
+
+window.logout = async () => {
+  if (sb) await sb.auth.signOut();
+  session = null;
+  localStorage.removeItem(SESSION_KEY);
+  boot();
+};
+
+function boot() {
+  const loggedIn = Boolean(session);
+  document.getElementById("authScreen").classList.toggle("hidden", loggedIn);
+  document.getElementById("appRoot").classList.toggle("hidden", !loggedIn);
+  if (loggedIn) {
+    document.getElementById("sideCompany").textContent = session.company || "Smart Fleet OS";
+    document.getElementById("tenantSubtitle").textContent = `Operasional ${session.company} • Akun ${session.email}`;
+    render();
+  }
+}
+
+// === NAVIGATION ===
+function switchTab(tab) {
+  document.querySelectorAll(".tab-panel").forEach(el => el.classList.toggle("active", el.id === "tab-" + tab));
+  document.querySelectorAll("[data-tab]").forEach(el => el.classList.toggle("active", el.dataset.tab === tab));
+  const titles = {
+    dashboard: "Dashboard Operasional", trips: "Unit Jalan & Invoice", units: "Armada & Servis",
+    loans: "Cicilan Leasing", drivers: "Data Driver", cashflow: "Buku Kas",
+    tax: "Pusat Pajak (ID)", billing: "Paket & Aktivasi"
+  };
+  document.getElementById("pageTitle").textContent = titles[tab] || "Unitra";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll("[data-tab]").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+window.closeModal = (id) => document.getElementById(id).classList.remove("open");
+
+// === AKTIVASI PAKET ===
+window.openActivation = (code, name, price) => {
+  const orderId = "UNT-" + Date.now().toString().slice(-6);
+  document.getElementById("actDetails").innerHTML = `
+    <div class="inv-row"><span>Order ID</span><b>${orderId}</b></div>
+    <div class="inv-row"><span>Usaha</span><b>${session.company}</b></div>
+    <div class="inv-row"><span>Paket</span><b>${name} (Bulanan)</b></div>
+    <div class="inv-row inv-total"><span>Total Bayar</span><span>${fmt(price)}</span></div>
+    <div class="muted">Transfer / QRIS: Bank BCA 1234567890 a.n. Unitra SaaS (ganti rekening asli).</div>
+  `;
+  const msg = encodeURIComponent(`Halo Admin Unitra, saya ingin aktivasi paket ${name} (${fmt(price)}/bln).\nOrder ID: ${orderId}\nUsaha: ${session.company}\nEmail: ${session.email}`);
+  document.getElementById("btnActWA").onclick = () => window.open(`https://wa.me/${ADMIN_WA}?text=${msg}`, "_blank");
+  document.getElementById("btnActSimulate").onclick = () => {
+    saveSession({ ...session, plan: code, status: "active", activeUntil: addDays(30) });
+    closeModal("actModal");
+    alert(`Paket ${name} aktif hingga ${session.activeUntil}!`);
+  };
+  document.getElementById("actModal").classList.add("open");
+};
+
+// === CICILAN HELPERS ===
+function finishDate(startYM, tenor, paid) {
+  const [y, m] = (startYM || thisMonth()).split("-").map(Number);
+  const d = new Date(y, (m - 1) + Number(tenor || 0), 1);
+  const rem = Math.max(0, Number(tenor || 0) - Number(paid || 0));
+  return { rem, label: d.toLocaleDateString("id-ID", { month: "short", year: "numeric" }) };
+}
+function updateLoanPreview() {
+  const qty = Math.max(1, Number(document.getElementById("loanQty").value || 1));
+  const perUnit = Number(document.getElementById("loanPerUnit").value || 0);
+  const tenor = Math.max(1, Number(document.getElementById("loanTenor").value || 1));
+  const paid = Math.max(0, Number(document.getElementById("loanPaid").value || 0));
+  const start = document.getElementById("loanStart").value || thisMonth();
+  const monthly = qty * perUnit;
+  const f = finishDate(start, tenor, paid);
+  document.getElementById("loanPreview").innerHTML =
+    `Total cicilan/bln: <b>${fmt(monthly)}</b> (${qty} × ${fmt(perUnit)}) • Sisa: <b>${fmt(f.rem * monthly)}</b> (${f.rem} bln) • Lunas: <b>${f.label}</b>`;
+}
+["loanQty","loanPerUnit","loanTenor","loanPaid","loanStart"].forEach(id => document.getElementById(id).addEventListener("input", updateLoanPreview));
+
+// === FORMS ===
+document.getElementById("unitForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.units.push({
+    id: "u" + Date.now(), category: unitCat.value, name: unitName.value.trim(),
+    plate: unitPlate.value.trim().toUpperCase(), km: Number(unitKm.value || 0),
+    nextServiceKm: Number(unitNextSvc.value || 5000), stnkDue: unitStnk.value, kirDue: unitKir.value, status: "Standby"
+  });
+  e.target.reset(); saveData();
+});
+document.getElementById("driverForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.drivers.push({ id: "d" + Date.now(), name: drvName.value.trim(), phone: drvPhone.value.trim(), sim: drvSim.value.trim() });
+  e.target.reset(); saveData();
+});
+document.getElementById("loanForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const qty = Math.max(1, Number(loanQty.value || 1));
+  const perUnitMonthly = Number(loanPerUnit.value || 0);
+  state.loans.unshift({
+    id: "l" + Date.now(), unitName: loanUnitName.value.trim(), plates: loanPlates.value.trim().toUpperCase(),
+    qty, leasing: loanLeasing.value.trim(), perUnitMonthly, monthly: qty * perUnitMonthly,
+    tenor: Math.max(1, Number(loanTenor.value || 1)), paid: Math.max(0, Number(loanPaid.value || 0)), start: loanStart.value || thisMonth()
+  });
+  e.target.reset(); loanQty.value = 1; loanStart.value = thisMonth(); updateLoanPreview(); saveData();
+});
+document.getElementById("tripForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const u = state.units.find(x => x.id === tripUnit.value);
+  if (!u) return alert("Pilih unit terlebih dahulu.");
+  const amount = Number(tripAmount.value || 0), dp = Number(tripDP.value || 0), extra = Number(tripExtra.value || 0);
+  const pph23 = tripPPh23.value === "1" ? Math.round((amount + extra) * 0.02) : 0;
+  u.status = "Jalan";
+  state.trips.unshift({
+    id: "t" + Date.now(), date: today(), unitId: u.id, unitLabel: `${u.name} (${u.plate})`,
+    driver: tripDriver.value || "Lepas Kunci", customer: tripCustomer.value.trim(),
+    phone: tripPhone.value.replace(/\D/g, ""), amount, dp, extra, pph23, net: (amount + extra) - dp - pph23,
+    status: "Jalan", paid: false
+  });
+  e.target.reset(); saveData();
+});
+document.getElementById("cashForm").addEventListener("submit", e => {
+  e.preventDefault();
+  state.cashflow.unshift({ date: cashDate.value || today(), type: cashType.value, cat: cashCat.value.trim(), desc: cashDesc.value.trim(), amount: Number(cashAmount.value || 0) });
+  e.target.reset(); cashDate.value = today(); saveData();
+});
+
+// === ACTIONS ===
+window.resetService = (i) => { state.units[i].nextServiceKm = Number(state.units[i].km || 0) + 5000; saveData(); };
+window.deleteUnit = (i) => { if (confirm("Hapus unit ini?")) { state.units.splice(i, 1); saveData(); } };
+window.payLoan = (i) => {
+  const l = state.loans[i];
+  if (finishDate(l.start, l.tenor, l.paid).rem <= 0) return;
+  l.paid += 1;
+  state.cashflow.unshift({ date: today(), type: "out", cat: "Cicilan Leasing", desc: `${l.unitName} (${l.qty} unit • ${l.plates}) bln ke-${l.paid}`, amount: Number(l.monthly || 0) });
+  saveData();
+};
+window.deleteLoan = (i) => { if (confirm("Hapus kontrak cicilan ini?")) { state.loans.splice(i, 1); saveData(); } };
+window.finishTrip = (i) => {
+  const t = state.trips[i];
+  const addKm = Number(prompt(`Tambahan KM kembali untuk ${t.unitLabel}:`, "100") || 0);
+  const u = state.units.find(x => x.id === t.unitId);
+  if (u) { u.status = "Standby"; u.km = Number(u.km || 0) + Math.max(0, addKm); }
+  t.status = "Selesai"; saveData();
+};
+window.openInv = (i) => {
+  const t = state.trips[i];
+  document.getElementById("invContent").innerHTML = `
+    <div class="inv-row"><span>Penyewa</span><b>${t.customer}</b></div>
+    <div class="inv-row"><span>Unit</span><b>${t.unitLabel}</b></div>
+    <div class="inv-row"><span>Sewa Bruto</span><span>${fmt(t.amount)}</span></div>
+    <div class="inv-row"><span>Tambahan</span><span>${fmt(t.extra)}</span></div>
+    <div class="inv-row"><span>DP</span><span>- ${fmt(t.dp)}</span></div>
+    <div class="inv-row"><span>PPh 23 (2%)</span><span>- ${fmt(t.pph23)}</span></div>
+    <div class="inv-row inv-total"><span>Total Netto</span><span>${fmt(t.net)}</span></div>
+  `;
+  const waText = encodeURIComponent(`INVOICE UNITRA\nPenyewa: ${t.customer}\nUnit: ${t.unitLabel}\nTOTAL NETTO: ${fmt(t.net)}\nStatus: ${t.paid ? "LUNAS" : "Menunggu Pembayaran"}`);
+  document.getElementById("btnInvWA").onclick = () => window.open(`https://wa.me/${t.phone || ""}?text=${waText}`, "_blank");
+  document.getElementById("btnInvPaid").onclick = () => {
+    if (!t.paid) {
+      t.paid = true;
+      state.cashflow.unshift({ date: today(), type: "in", cat: "Sewa Unit", desc: `Pelunasan ${t.customer} - ${t.unitLabel}`, amount: Number(t.net || 0) });
+      saveData(); openInv(i);
+    }
+  };
+  document.getElementById("invModal").classList.add("open");
+};
+
+// === EXPORTS ===
+window.exportCSV = () => {
+  const rows = [["Tanggal","Tipe","Kategori","Keterangan","Nominal"], ...state.cashflow.map(c => [c.date, c.type, c.cat, `"${(c.desc||"").replace(/"/g,'""')}"`, c.amount])];
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" }));
+  a.download = `unitra-kas-${today()}.csv`; a.click();
+};
+window.exportXLSX = () => {
+  if (!window.XLSX) return alert("Library Excel belum termuat.");
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Tanggal","Tipe","Kategori","Keterangan","Nominal"], ...state.cashflow.map(c => [c.date, c.type, c.cat, c.desc, Number(c.amount||0)])]), "Buku Kas");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Unit","Plat/BL","Qty","Leasing","Total/Bln","Tenor","Terbayar","Sisa Hutang"], ...state.loans.map(l => { const f = finishDate(l.start, l.tenor, l.paid); return [l.unitName, l.plates, l.qty, l.leasing, l.monthly, l.tenor, l.paid, f.rem * l.monthly]; })]), "Cicilan");
+  XLSX.writeFile(wb, `unitra-laporan-${today()}.xlsx`);
+};
+window.backupJSON = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" }));
+  a.download = `unitra-backup-${today()}.json`; a.click();
+};
+
+// === RENDER ===
+function render() {
+  if (!session) return;
+  const daysLeft = Math.max(0, Math.ceil((new Date(session.activeUntil) - new Date()) / 86400000));
+  const banner = document.getElementById("subBanner");
+  banner.className = "sub-banner " + (session.status === "active" ? "ok" : "warn");
+  banner.innerHTML = `<span>Status Langganan: <b>${session.status === "active" ? "AKTIF" : "TRIAL"}</b> • Paket <b>${session.plan.toUpperCase()}</b> • Sisa <b>${daysLeft} hari</b> (s.d. ${session.activeUntil})</span>
+    <button class="btn btn-sm ${session.status === "active" ? "btn-ok" : "btn-primary"}" onclick="switchTab('billing')">Kelola / Aktivasi</button>`;
+
+  document.getElementById("billingStatusCard").innerHTML = `
+    <div class="section-head"><h2>Status Akun B2B</h2><span class="pill ${session.status === "active" ? "p-ok" : "p-warn"}">${session.status.toUpperCase()}</span></div>
+    <div class="muted">Perusahaan: <b>${session.company}</b> • Email: <b>${session.email}</b> • Aktif s.d. <b>${session.activeUntil}</b> (${daysLeft} hari lagi)</div>`;
+
+  const totalIn = state.cashflow.filter(c => c.type === "in").reduce((s, c) => s + Number(c.amount || 0), 0);
+  const totalOut = state.cashflow.filter(c => c.type === "out").reduce((s, c) => s + Number(c.amount || 0), 0);
+  const activeTrips = state.trips.filter(t => t.status === "Jalan");
+  const loanSummary = state.loans.reduce((acc, l) => {
+    const f = finishDate(l.start, l.tenor, l.paid);
+    acc.qty += f.rem > 0 ? Number(l.qty || 1) : 0;
+    acc.monthlyTotal += f.rem > 0 ? Number(l.monthly || 0) : 0;
+    acc.remainingTotal += f.rem * Number(l.monthly || 0);
+    return acc;
+  }, { qty: 0, monthlyTotal: 0, remainingTotal: 0 });
+
+  document.getElementById("kpis").innerHTML = `
+    <div class="card hero"><div class="kpi-label">Saldo Kas Bersih</div><div class="kpi-val">${fmt(totalIn - totalOut)}</div><div class="kpi-note">Masuk ${fmt(totalIn)} • Keluar ${fmt(totalOut)}</div></div>
+    <div class="card"><div class="kpi-label">Total Armada</div><div class="kpi-val">${state.units.length} Unit</div><div class="kpi-note">${state.units.filter(u => u.status === "Standby").length} standby</div></div>
+    <div class="card"><div class="kpi-label">Sedang Jalan</div><div class="kpi-val">${activeTrips.length} Trip</div><div class="kpi-note">Siap check-in</div></div>
+    <div class="card"><div class="kpi-label">Cicilan Aktif / Bln</div><div class="kpi-val">${fmt(loanSummary.monthlyTotal)}</div><div class="kpi-note">${loanSummary.qty} unit kredit</div></div>`;
+
+  const alerts = [];
+  state.units.forEach(u => {
+    const leftKm = Number(u.nextServiceKm || 0) - Number(u.km || 0);
+    if (leftKm <= 1000) alerts.push({ lv: leftKm <= 300 ? "danger" : "warn", t: `${u.name} (${u.plate}) sisa ${Math.max(0, leftKm)} KM ke servis` });
+  });
+  if (loanSummary.monthlyTotal > 0) alerts.push({ lv: "info", t: `Beban cicilan aktif: <b>${fmt(loanSummary.monthlyTotal)}/bln</b> • Sisa total <b>${fmt(loanSummary.remainingTotal)}</b>` });
+  document.getElementById("alertBadge").textContent = alerts.length;
+  document.getElementById("alertsBox").innerHTML = alerts.map(a => `<div class="alert-item alert-${a.lv}"><span>${a.t}</span><b>${a.lv === "danger" ? "Segera" : a.lv === "warn" ? "Cek" : "Info"}</b></div>`).join("") || `<div class="muted">Semua aman.</div>`;
+
+  document.getElementById("activeTripBadge").textContent = activeTrips.length;
+  document.getElementById("dashActiveTrips").innerHTML = activeTrips.map(t => `<div class="m-card" style="margin-bottom:8px;"><b>${t.unitLabel}</b><div class="muted">${t.customer}</div></div>`).join("") || `<div class="muted">Tidak ada unit jalan.</div>`;
+  document.getElementById("dashRecentCash").innerHTML = state.cashflow.slice(0, 4).map(c => `<div class="m-card" style="margin-bottom:8px;"><div class="m-top"><b>${c.desc}</b><span class="pill ${c.type === "in" ? "p-ok" : "p-danger"}">${c.type === "in" ? "Masuk" : "Keluar"}</span></div><div class="muted">${c.date} • <b>${fmt(c.amount)}</b></div></div>`).join("");
+
+  document.getElementById("tripUnit").innerHTML = state.units.filter(u => u.status === "Standby").map(u => `<option value="${u.id}">${u.name} (${u.plate})</option>`).join("") || `<option value="">Semua unit sedang jalan</option>`;
+  document.getElementById("tripDriver").innerHTML = `<option value="Lepas Kunci">Lepas Kunci</option>` + state.drivers.map(d => `<option value="${d.name}">${d.name}</option>`).join("");
+
+  document.getElementById("tripRows").innerHTML = state.trips.map((t, i) => `<tr><td>${t.date}</td><td><b>${t.unitLabel}</b></td><td>${t.customer}</td><td><b>${fmt(t.net)}</b></td><td><span class="pill ${t.status === "Jalan" ? "p-warn" : "p-ok"}">${t.status}</span></td><td><button class="btn btn-soft btn-sm" onclick="openInv(${i})">Invoice</button> ${t.status === "Jalan" ? `<button class="btn btn-ok btn-sm" onclick="finishTrip(${i})">Kembali</button>` : ""}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Belum ada perjalanan.</td></tr>`;
+  document.getElementById("tripCards").innerHTML = state.trips.map((t, i) => `<div class="m-card"><b>${t.unitLabel}</b><div class="muted">${t.customer} • ${fmt(t.net)}</div><div class="actions"><button class="btn btn-soft btn-sm" onclick="openInv(${i})">Invoice</button>${t.status === "Jalan" ? `<button class="btn btn-ok btn-sm" onclick="finishTrip(${i})">Check-in</button>` : ""}</div></div>`).join("") || `<div class="muted">Belum ada perjalanan.</div>`;
+
+  document.getElementById("unitRows").innerHTML = state.units.map((u, i) => `<tr><td><b>${u.name}</b></td><td>${u.plate}</td><td>${u.km}/${u.nextServiceKm} KM</td><td>${u.stnkDue || "-"}</td><td><span class="pill ${u.status === "Standby" ? "p-ok" : "p-warn"}">${u.status}</span></td><td><button class="btn btn-soft btn-sm" onclick="resetService(${i})">Reset</button> <button class="btn btn-danger btn-sm" onclick="deleteUnit(${i})">Hapus</button></td></tr>`).join("");
+  document.getElementById("unitCards").innerHTML = state.units.map((u, i) => `<div class="m-card"><b>${u.name} (${u.plate})</b><div class="muted">${u.km}/${u.nextServiceKm} KM • STNK ${u.stnkDue || "-"}</div><div class="actions"><button class="btn btn-soft btn-sm" onclick="resetService(${i})">Reset Servis</button><button class="btn btn-danger btn-sm" onclick="deleteUnit(${i})">Hapus</button></div></div>`).join("");
+
+  document.getElementById("loanKpis").innerHTML = `
+    <div class="card"><div class="kpi-label">Total Cicilan / Bln</div><div class="kpi-val">${fmt(loanSummary.monthlyTotal)}</div></div>
+    <div class="card"><div class="kpi-label">Total Sisa Hutang</div><div class="kpi-val">${fmt(loanSummary.remainingTotal)}</div></div>
+    <div class="card"><div class="kpi-label">Unit Dalam Cicilan</div><div class="kpi-val">${loanSummary.qty} Unit</div></div>`;
+  document.getElementById("loanRows").innerHTML = state.loans.map((l, i) => {
+    const f = finishDate(l.start, l.tenor, l.paid);
+    const pct = Math.min(100, Math.round((l.paid / Math.max(1, l.tenor)) * 100));
+    return `<tr><td><b>${l.unitName}</b><div class="muted">${l.plates} • ${l.leasing}</div></td><td>${l.qty} unit</td><td><b>${fmt(l.monthly)}</b></td><td>${l.paid}/${l.tenor} (${pct}%)<div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div></td><td>${fmt(f.rem * l.monthly)}</td><td>${f.label}</td><td>${f.rem > 0 ? `<button class="btn btn-primary btn-sm" onclick="payLoan(${i})">Bayar 1 Bln</button>` : `<span class="pill p-ok">Lunas</span>`} <button class="btn btn-danger btn-sm" onclick="deleteLoan(${i})">Hapus</button></td></tr>`;
+  }).join("");
+  document.getElementById("loanCards").innerHTML = state.loans.map((l, i) => {
+    const f = finishDate(l.start, l.tenor, l.paid);
+    const pct = Math.min(100, Math.round((l.paid / Math.max(1, l.tenor)) * 100));
+    return `<div class="m-card"><div class="m-top"><b>${l.unitName} (${l.qty} Unit)</b><b>${fmt(l.monthly)}/bln</b></div><div class="muted">${l.plates} • ${l.leasing} • ${l.paid}/${l.tenor} (${pct}%)</div><div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div><div class="actions">${f.rem > 0 ? `<button class="btn btn-primary btn-sm" onclick="payLoan(${i})">Bayar 1 Bln</button>` : `<span class="pill p-ok">Lunas</span>`}<button class="btn btn-danger btn-sm" onclick="deleteLoan(${i})">Hapus</button></div></div>`;
+  }).join("");
+
+  document.getElementById("driverList").innerHTML = state.drivers.map(d => `<div class="m-card" style="margin-bottom:8px;"><b>${d.name}</b><div class="muted">${d.phone} • ${d.sim || "SIM"}</div></div>`).join("");
+  document.getElementById("cashRows").innerHTML = state.cashflow.map(c => `<tr><td>${c.date}</td><td><span class="pill ${c.type === "in" ? "p-ok" : "p-danger"}">${c.type === "in" ? "Masuk" : "Keluar"}</span></td><td>${c.cat}</td><td>${c.desc}</td><td><b>${fmt(c.amount)}</b></td></tr>`).join("");
+  document.getElementById("cashCards").innerHTML = state.cashflow.map(c => `<div class="m-card"><b>${c.desc}</b><div class="muted">${c.date} • ${c.cat} • <b>${fmt(c.amount)}</b></div></div>`).join("");
+
+  const gross = state.trips.reduce((s, t) => s + Number(t.amount || 0) + Number(t.extra || 0), 0);
+  const pph23 = state.trips.reduce((s, t) => s + Number(t.pph23 || 0), 0);
+  document.getElementById("taxKpis").innerHTML = `
+    <div class="card"><div class="kpi-label">PPh Final (0,5%)</div><div class="kpi-val">${fmt(Math.round(gross * 0.005))}</div></div>
+    <div class="card"><div class="kpi-label">PPh 23 (2%)</div><div class="kpi-val">${fmt(pph23)}</div></div>
+    <div class="card"><div class="kpi-label">Simulasi PPN (11%)</div><div class="kpi-val">${fmt(Math.round(gross * 0.11))}</div></div>`;
+  const pphTrips = state.trips.filter(t => t.pph23 > 0);
+  document.getElementById("taxRows").innerHTML = pphTrips.map(t => `<tr><td>${t.date}</td><td>${t.customer}</td><td>${t.unitLabel}</td><td>${fmt(t.amount + t.extra)}</td><td><b>${fmt(t.pph23)}</b></td></tr>`).join("") || `<tr><td colspan="5" class="muted">Belum ada transaksi PPh 23.</td></tr>`;
+  document.getElementById("taxCards").innerHTML = pphTrips.map(t => `<div class="m-card"><b>${t.customer}</b><div class="muted">${t.date} • PPh 23: ${fmt(t.pph23)}</div></div>`).join("") || `<div class="muted">Belum ada transaksi PPh 23.</div>`;
+}
+
+document.getElementById("cashDate").value = today();
+document.getElementById("loanStart").value = thisMonth();
+updateLoanPreview();
+boot();
+</script>
+</body>
+</html>
