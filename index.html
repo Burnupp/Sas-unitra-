@@ -623,7 +623,7 @@ document.getElementById("registerForm").addEventListener("submit", async (e) => 
 });
 
 window.enterDemoMode = () => {
-  saveSession({ email: "demo@unitra.id", company: "KLAX Transport (Demo)", plan: "growth", status: "active", activeUntil: addDays(30) });
+  saveSession({ email: "demo@unitra.id", company: "KLAX Transport (Demo)", plan: "growth", status: "active", activeUntil: addDays() });
 };
 
 window.logout = async () => {
@@ -667,7 +667,7 @@ window.openActivation = (code, name, price) => {
     <div class="inv-row"><span>Usaha</span><b>${session.company}</b></div>
     <div class="inv-row"><span>Paket</span><b>${name} (Bulanan)</b></div>
     <div class="inv-row inv-total"><span>Total Bayar</span><span>${fmt(price)}</span></div>
-    <div class="muted">Transfer / QRIS: Bank BCA 1234567890 a.n. Unitra SaaS (ganti rekening asli).</div>
+    <div class="muted">Transfer / QRIS: Bank BCA 7455462100 a.n. Unitra SaaS (ganti rekening asli).</div>
   `;
   const msg = encodeURIComponent(`Halo Admin Unitra, saya ingin aktivasi paket ${name} (${fmt(price)}/bln).\nOrder ID: ${orderId}\nUsaha: ${session.company}\nEmail: ${session.email}`);
   document.getElementById("btnActWA").onclick = () => window.open(`https://wa.me/${ADMIN_WA}?text=${msg}`, "_blank");
